@@ -1,0 +1,145 @@
+{
+  "info": {
+    "name": "CareFlow Agentic Orchestrator",
+    "description": "Complete workflow: Analyze → Poll → Approve/Reject",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:9000/health",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "9000",
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "2. Analyze Consultation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "pm.environment.set('thread_id', response.thread_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"consultation_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"patient_id\": \"PAT456\",\n  \"doctor_id\": \"DOC001\",\n  \"soap_note\": {\n    \"subjective\": \"Patient is a 45-year-old female presenting with persistent cough for 2 weeks. Productive cough with yellow-green sputum, mild SOB on exertion, chest tightness. Denies fever, chills, night sweats. No smoking history.\",\n    \"objective\": \"Vitals stable. BP 120/80, HR 78. Lungs: bilateral expiratory wheezes. No fever.\",\n    \"assessment\": \"1. Acute bronchitis, unspecified 2. Productive cough 3. Mild dyspnea\",\n    \"plan\": \"1. Prescribe guaifenesin 400mg BID for 10 days 2. Recommend increased fluid intake 3. Advise rest and avoid irritants 4. Follow-up in 1 week if symptoms persist 5. Return immediately if develops fever or worsening shortness of breath\"\n  },\n  \"patient_context\": {\n    \"patient_id\": \"PAT456\",\n    \"full_name\": \"Jane Doe\",\n    \"email\": \"manisshoping@gmail.com\",\n    \"phone\": \"+917093964645\"\n  }\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:9000/api/v1/analyze",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "9000",
+          "path": ["api", "v1", "analyze"]
+        }
+      }
+    },
+    {
+      "name": "3. Poll State (Drafts)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:9000/api/v1/state/{{thread_id}}",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "9000",
+          "path": ["api", "v1", "state", "{{thread_id}}"]
+        }
+      }
+    },
+    {
+      "name": "4A. Approve & Execute (With Full Edits)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_approved\": true,\n  \"doctor_notes\": \"Reduced dosage due to patient weight. Added allergy warning to communications. Rescheduled follow-up to accommodate patient's availability.\",\n  \"rx_edits\": [\n    {\n      \"index\": 0,\n      \"drug_name\": null,\n      \"dosage\": \"200mg\",\n      \"frequency\": \"twice_daily\",\n      \"duration\": \"10 days\",\n      \"notes\": \"REDUCED DOSAGE: Patient weighs 55kg. Monitor for side effects. Take with food.\",\n      \"action\": \"edit\"\n    }\n  ],\n  \"comms_edits\": {\n    \"email_subject\": \"Your Consultation Plan - Important Medication & Follow-up Info\",\n    \"email_body\": \"<html><body><p>Dear Jane,</p><p>Thank you for your consultation. Based on your assessment for acute bronchitis, here is your personalized treatment plan:</p><h3>⚠️ IMPORTANT MEDICATION INFORMATION</h3><ul><li><strong>Medication:</strong> Guaifenesin 200mg (REDUCED DOSAGE)</li><li><strong>Frequency:</strong> Twice daily</li><li><strong>Duration:</strong> 10 days</li><li><strong>Special Instructions:</strong> Take with food to avoid stomach upset</li></ul><h3>Allergies & Contraindications</h3><p>Monitor for any allergic reactions. If you experience rash, difficulty breathing, or severe reactions, stop medication and contact us immediately.</p><p>Best regards,<br>Dr. Mani N</p></body></html>\",\n    \"whatsapp_message\": \"Hi Jane! Your consultation is complete. Medication details & follow-up schedule sent via email. ⚠️ REDUCED DOSAGE (200mg) due to your weight. Take with food. See you on Jan 20th at 2 PM!\"\n  },\n  \"calendar_edits\": [\n    {\n      \"index\": 0,\n      \"event_title\": \"Follow-up Consultation - Bronchitis Check\",\n      \"start_time\": \"2025-01-20T14:00:00\",\n      \"duration_minutes\": 30,\n      \"description\": \"Follow-up consultation to check bronchitis recovery. Bring any new symptoms or side effect concerns.\",\n      \"location\": \"Clinic Room 3\",\n      \"action\": \"edit\"\n    }\n  ],\n  \"icd10_overrides\": null,\n  \"doctor_edits\": null\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:9000/api/v1/execute/{{thread_id}}",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "9000",
+          "path": ["api", "v1", "execute", "{{thread_id}}"]
+        }
+      }
+    },
+    {
+      "name": "4A-Simple. Approve (No Edits)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"is_approved\": true,\n  \"doctor_notes\": \"Plan looks good. All recommendations approved as-is.\",\n  \"rx_edits\": null,\n  \"comms_edits\": null,\n  \"calendar_edits\": null,\n  \"icd10_overrides\": null,\n  \"doctor_edits\": null\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:9000/api/v1/execute/{{thread_id}}",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "9000",
+          "path": ["api", "v1", "execute", "{{thread_id}}"]
+        }
+      }
+    },
+    {
+      "name": "4B. Reject with Feedback",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "pm.environment.set('new_thread_id', response.new_thread_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"feedback\": \"Patient has viral URI not bacterial bronchitis. No antibiotics or guaifenesin needed.\",\n  \"updated_assessment\": \"Acute viral upper respiratory infection\",\n  \"updated_plan\": \"Supportive care: rest, fluids, OTC decongestants as needed. Follow-up in 1 week if not improving.\"\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:9000/api/v1/reject/{{thread_id}}",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "9000",
+          "path": ["api", "v1", "reject", "{{thread_id}}"]
+        }
+      }
+    },
+    {
+      "name": "5. Poll New State (After Rejection)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:9000/api/v1/state/{{new_thread_id}}",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "9000",
+          "path": ["api", "v1", "state", "{{new_thread_id}}"]
+        }
+      }
+    }
+  ]
+}

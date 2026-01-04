@@ -1,0 +1,7 @@
+# Streamlit Playground UI Requirements
+# Add these to your main requirements.txt or install separately
+
+streamlit>=1.40.0          # Modern Streamlit with latest features
+streamlit-option-menu>=0.3.6  # Optional: For enhanced sidebar navigation
+streamlit-autorefresh>=1.0.1  # Auto-refresh functionality
+requests>=2.32.0           # HTTP client

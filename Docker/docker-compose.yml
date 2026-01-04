@@ -1,0 +1,106 @@
+# CareFlow Docker Compose - Local Development & Testing
+# Usage:
+#   docker-compose up -d          # Start all services
+#   docker-compose logs -f api    # View API logs
+#   docker-compose down -v        # Stop and remove volumes
+
+services:
+  # PostgreSQL Database with LangGraph checkpoint support
+  postgres:
+    image: postgres:15-alpine
+    container_name: careflow-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password
+      POSTGRES_DB: careflow_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Optional: Initialize database on first run
+      # - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - careflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # CareFlow API Service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: careflow-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Database Configuration
+      DATABASE_URL: postgresql://postgres:postgres_password@postgres:5432/careflow_db
+      
+      # Application Configuration
+      ENV: development
+      DEBUG: "true"
+      PORT: 8000
+      LOG_LEVEL: INFO
+      
+      # Optional: Load from .env file
+      # (Uncomment and create .env if needed)
+    env_file:
+      - .env  # Optional: Override with .env file
+    ports:
+      - "8001:8000"
+    volumes:
+      # Mount source code for live reload (development only)
+      - .:/app
+    networks:
+      - careflow-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+      
+    # Note: Internal container port is 8000, external (host) port is 8001
+    restart: unless-stopped
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Streamlit UI - Testing Playground
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    container_name: careflow-ui
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      # Point to the API service (container name)
+      API_URL: http://api:8000
+    ports:
+      - "8502:8502"
+    volumes:
+      # Mount UI source code for live reload
+      - ./ui:/app/ui
+    networks:
+      - careflow-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8502/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    command: streamlit run ui/app_playground.py --server.port=8502 --server.address=0.0.0.0 --server.headless=true
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  careflow-network:
+    driver: bridge
